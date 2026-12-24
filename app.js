@@ -2,8 +2,51 @@
 const $=id=>document.getElementById(id), screen=$('screen'), brush=screen.getContext('2d');
 const zoomInput=$('liveZoom'), zoomValue=$('liveZoomValue');
 let zoomInCaptureSupported=typeof HTMLCanvasElement.prototype.captureStream==='function';
-let zoomCurrent=1,lastZoomFrame=0;
+let zoomCurrent=1,lastZoomFrame=0,nativeZoomSession=null;
 const zoomTarget=()=>zoomInCaptureSupported&&zoomInput?Number(zoomInput.value)||1:1;
+const readNativeZoom=t=>{const z=t?.getSettings?.().zoom;return Number.isFinite(z)&&z>0?z:null};
+function refreshZoom(){
+ if(!zoomInput)return;
+ const value=(zoomInCaptureSupported?zoomTarget():nativeZoomSession?.actual??1).toFixed(2);
+ zoomInput.setAttribute('aria-valuetext',value+' times');zoomValue.value=value+'×';
+}
+function setupZoom(track){
+ if(!zoomInput)return;
+ const cap=track?.getCapabilities?.()?.zoom, actual=readNativeZoom(track);
+ const minimum=actual!==null&&Number.isFinite(cap?.min)&&Number.isFinite(cap?.max)&&cap.min<1&&cap.max>=1?Math.max(.5,Math.ceil(cap.min*100)/100):1;
+ nativeZoomSession={track,actual:actual??1,minimum,pending:false};
+ const desired=Number(zoomInput.value)||1;
+ zoomInput.min=String(minimum);zoomInput.value=String(Math.max(minimum,desired));
+ refreshZoom();updateNativeZoom();
+}
+function updateNativeZoom(){
+ const session=nativeZoomSession;
+ if(!session||!zoomInput||!zoomInCaptureSupported||session.minimum>=1||session.pending)return;
+ const wanted=clamp(zoomTarget(),session.minimum,1);
+ if(Math.abs(wanted-session.actual)<.005)return;
+ session.pending=true;const before=session.actual;
+ Promise.resolve().then(()=>session.track.applyConstraints({advanced:[{zoom:wanted}]})).then(()=>{
+   if(nativeZoomSession!==session)return;
+   const actual=readNativeZoom(session.track);if(actual===null)throw Error('Camera zoom setting unavailable');
+   session.actual=actual;
+   if(Math.abs(wanted-actual)>.025&&zoomTarget()<1&&Math.abs(wanted-zoomTarget())<.01){
+     if(Math.abs(actual-before)<.005&&actual>=.995)throw Error('Wider camera view unavailable');
+     zoomInput.value=String(clamp(actual,session.minimum,1));refreshZoom();
+   }
+ }).catch(()=>{
+   if(nativeZoomSession!==session)return;
+   session.minimum=1;zoomInput.min='1';if(zoomTarget()<1)zoomInput.value='1';refreshZoom();
+ }).finally(()=>{
+   if(nativeZoomSession!==session)return;
+   session.pending=false;
+   if(Math.abs(before-session.actual)>.002)updateNativeZoom();
+ });
+}
+function zoomCrop(){
+ if(!zoomInCaptureSupported)return 1;
+ const native=nativeZoomSession?.actual??1, target=zoomTarget();
+ return Math.max(1,target/(nativeZoomSession?.pending&&target>=1?Math.max(1,native):native));
+}
 const makeVideo=()=>{const v=document.createElement('video');v.playsInline=true;v.preload='auto';return v};
 const state={then:null,now:null,live:null,viewImported:false,rec:null,tab:'align',busy:false,tick:0,at:0,out:null,graph:null,marks:{Then:null,Now:null}};
 const num=(id,fallback=0)=>Number.isFinite($(id).valueAsNumber)?$(id).valueAsNumber:fallback;
@@ -116,7 +159,7 @@ function sync(){
 }
 function setBusy(yes){state.busy=yes;for(const id of ['layout','sound','thenStart','nowStart','length','fade','thenCaption','nowCaption','hold','note','scrub','markThen','markNow','clearMarks'])$(id).disabled=yes;sync();updateMarks()}
 function stopPreview(){state.tick=0;state.now?.el.pause();if(oldVideo())state.then.el.pause();$('play').textContent='Play preview';if(state.graph)state.graph.monitor.gain.value=0;sync()}
-function stopLive(){if(!state.live)return;const {stream,el}=state.live;state.live=null;stream.getTracks().forEach(t=>t.stop());el.srcObject=null;el.remove();sync()}
+function stopLive(){if(!state.live)return;const {stream,el}=state.live;state.live=null;nativeZoomSession=null;zoomCurrent=1;stream.getTracks().forEach(t=>t.stop());el.srcObject=null;el.remove();sync()}
 async function tab(t){if(state.busy||state.rec)return;stopPreview();if(t==='finish')stopLive();else closeMatch();state.tab=t;state.at=0;
  for(const id of ['align','finish']){$(id).hidden=id!==t;$(id+'Tab').setAttribute('aria-pressed',String(id===t))}
  $('viewLabel').textContent=t==='align'?'Alignment viewer':'Comparison preview';sync();
@@ -140,7 +183,7 @@ async function camera(){
    document.body.append(el);
    await waitMedia(el,'loadeddata',()=>{el.srcObject=stream;el.play().catch(()=>{})});
    if(!cameraWanted){stream.getTracks().forEach(t=>t.stop());el.srcObject=null;el.remove();return}
-   state.live={stream,el};
+   state.live={stream,el};setupZoom(stream.getVideoTracks()[0]);
    for(const track of stream.getVideoTracks())track.addEventListener('ended',()=>{if(state.live?.stream===stream)recoverCamera()});
    await el.play().catch(()=>{});
    if(sound&&!stream.getAudioTracks().length){$('mic').checked=false;say('Camera ready. Microphone unavailable, so this clip will be silent.')}
@@ -165,10 +208,7 @@ function makeZoomCapture(el){
  let raf=0;const draw=()=>{paint();raf=requestAnimationFrame(draw)};raf=requestAnimationFrame(draw);
  return {track,cleanup(){cancelAnimationFrame(raf);track.stop();canvas.width=canvas.height=2;}};
 }
-if(zoomInput){
- const refreshZoom=()=>{const value=zoomTarget().toFixed(2);zoomInput.setAttribute('aria-valuetext',value+' times');zoomValue.value=value+'×'};
- zoomInput.addEventListener('input',refreshZoom);
-}
+if(zoomInput)zoomInput.addEventListener('input',()=>{refreshZoom();updateNativeZoom()});
 function record(){
  if(state.rec){if(state.rec.state==='recording')state.rec.stop();return}
  if(!state.live||state.busy)return;
@@ -180,11 +220,11 @@ function record(){
    let rec;
    if(zoomInput&&zoomInCaptureSupported){
     try{zoomCapture=makeZoomCapture(state.live.el);rec=recorder(new MediaStream([zoomCapture.track,...audio]));rec.start()}
-    catch(e){zoomCapture?.cleanup();zoomCapture=null;zoomInCaptureSupported=false;zoomCurrent=1;zoomInput.value='1';zoomValue.value='1.00×';zoomInput.setAttribute('aria-valuetext','1 times');say('Zoom recording is unavailable here. Recording at 1×.');rec=null;}
+    catch(e){zoomCapture?.cleanup();zoomCapture=null;zoomInCaptureSupported=false;zoomCurrent=1;zoomInput.value=String(nativeZoomSession?.actual??1);refreshZoom();rec=null;}
    }
    if(!rec){rec=recorder(new MediaStream([...stream.getVideoTracks(),...audio]));rec.start()}
    const data=collect(rec);state.viewImported=false;state.rec=rec;
-   const max=setTimeout(()=>{if(rec.state==='recording')rec.stop()},30000);sync();say(zoomInput&&!zoomInCaptureSupported?'Recording at 1×. Zoom is unavailable in this browser.':'Recording the clean camera feed. Tap Stop when ready.');
+   const max=setTimeout(()=>{if(rec.state==='recording')rec.stop()},30000);sync();say(zoomInput&&!zoomInCaptureSupported?'Recording the camera view. Zoom isn’t available in this browser.':'Recording the clean camera feed. Tap Stop when ready.');
    data.then(async blob=>{clearTimeout(max);zoomCapture?.cleanup();zoomCapture=null;const url=mediaURL(blob);try{const a=await asset(url,'video','Recorded Now clip',blob);replace('now',a);say('Recording ready. Open Finish & save to make your comparison.')}catch(e){URL.revokeObjectURL(url);say(e.message)}})
    .catch(e=>say(e.message)).finally(()=>{clearTimeout(max);zoomCapture?.cleanup();state.rec=null;sync();recoverCamera()});
  }catch(e){zoomCapture?.cleanup();state.rec=null;sync();say('Couldn’t start recording. '+(e.message||'Try again.'))}
@@ -270,7 +310,7 @@ addEventListener('pagehide',()=>{resumeFromCache=cameraWanted;cameraWanted=false
 addEventListener('pageshow',e=>{if(e.persisted&&resumeFromCache&&state.tab==='align'){cameraWanted=true;camera().catch(()=>{})}});
 
 let lastPaint=0,lastSync=0;function loop(ms){
- const z=zoomTarget();zoomCurrent+=(z-zoomCurrent)*(1-Math.exp(-Math.min(100,ms-lastZoomFrame)/54));if(Math.abs(z-zoomCurrent)<.0005)zoomCurrent=z;lastZoomFrame=ms;
+ const z=zoomCrop();zoomCurrent+=(z-zoomCurrent)*(1-Math.exp(-Math.min(100,ms-lastZoomFrame)/54));if(Math.abs(z-zoomCurrent)<.0005||matchMedia('(prefers-reduced-motion: reduce)').matches)zoomCurrent=z;lastZoomFrame=ms;
  if(state.tick){const dt=Math.max(0,(ms-state.tick)/1000);state.at=clamp(dt,0,total());if(dt>=length()){state.now.el.pause();if(oldVideo())state.then.el.pause();if(state.graph)state.graph.monitor.gain.value=0}if(dt>=total()-.015){state.at=total();stopPreview()}}
  if(ms-lastPaint>30){lastPaint=ms;composite(screen,brush,state.at,state.tab==='align')}
  if(ms-lastSync>150){lastSync=ms;sync()}
