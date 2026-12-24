@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1a1a19"><title>Then &amp; Now Video Thunder Bay</title><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
+<body><main>
+<header><img src="icon.svg" alt="" width="52" height="52"><div><h1>Then &amp; Now Video Thunder Bay</h1><p>Rephotography in motion</p></div><button id="sample">Try a sample</button></header>
+<section class="deck" aria-label="Video workbench">
+<div class="strip"><span id="viewLabel">Alignment viewer</span><span id="cameraStatus">Camera off</span></div>
+<div class="viewer"><canvas id="screen" width="960" height="540" role="img" aria-label="Video alignment and comparison preview"></canvas><div id="empty"><strong>Match the past to the present.</strong><span>Load an old photo or video to begin.</span></div></div>
+<nav aria-label="Workbench"><button id="alignTab" data-tab="align" aria-pressed="true">Align &amp; record</button><button id="finishTab" data-tab="finish" aria-pressed="false">Finish &amp; save</button></nav>
+<div class="body" id="align">
+<div class="inputs"><div><p class="eyebrow">Then · reference</p><button id="loadThen">Open old photo or video</button><p class="filename" id="thenName">Nothing loaded</p></div><div><p class="eyebrow">Now · new footage</p><div class="buttons"><button id="camera">Start camera</button><button id="loadNow">Import new video</button></div><p class="filename" id="nowName">Nothing recorded or imported</p></div></div>
+<input type="file" id="thenFile" accept="image/*,video/*" hidden><input type="file" id="nowFile" accept="video/*" hidden>
+<div class="controls"><label>Then overlay <output id="opacityText">40%</output><input id="opacity" type="range" min="0" max="100" value="40"></label><div id="referenceTools" hidden><label>Old clip position <output id="refText">0.0 s</output><input id="refTime" type="range" min="0" max="0" step=".05" value="0"></label><button id="refPlay">Play old clip</button></div>
+<details><summary>Fine-tune the Now video</summary><p>The old image stays fixed. Adjust only the imported or recorded video.</p><div class="tune">
+<label>Left / right<input id="shiftX" type="range" min="-35" max="35" value="0"></label><label>Up / down<input id="shiftY" type="range" min="-35" max="35" value="0"></label><label>Zoom<input id="scale" type="range" min="100" max="250" value="100"></label><label>Rotation<input id="turn" type="range" min="-20" max="20" step=".2" value="0"></label><button id="reset">Reset alignment</button></div></details></div>
+<div class="capture"><button class="shutter" id="record" disabled><i aria-hidden="true"></i><span>Record video</span></button><label class="check"><input type="checkbox" id="mic" checked> Record camera sound</label><button id="stopCamera" hidden>Turn camera off</button></div>
+<p class="hint">The old image is a guide only. It won’t appear in your clean recording.</p>
+</div>
+<div class="body" id="finish" hidden>
+<div class="two"><label>Video layout<select id="layout"><option value="fade">Fade from Then to Now</option><option value="stack">Then above Now</option></select></label><label class="check" id="soundLabel"><input type="checkbox" id="sound" checked> Use Now sound</label></div>
+<div class="two"><label id="thenStartLabel">Then starts at (seconds)<input id="thenStart" type="number" min="0" value="0" step=".1"></label><label>Now starts at (seconds)<input id="nowStart" type="number" min="0" value="0" step=".1"></label><label>Length (seconds)<input id="length" type="number" min=".5" max="30" value="6" step=".5"></label><label id="holdLabel">Hold old photo (seconds)<input id="hold" type="number" min="0" max="10" step=".25" value="2"></label><label id="fadeLabel">Fade length (seconds)<input id="fade" type="number" min=".25" max="10" step=".25" value="2"></label></div>
+<p id="duration" class="hint"></p>
+<details id="matchPanel" hidden><summary>Match this moment</summary><p>Pause each clip at the same landmark, then mark each frame. The app will line those moments up in the finished video.</p>
+<div class="two match-pair">
+<section aria-labelledby="matchThenTitle"><h2 id="matchThenTitle">Then clip</h2><video id="matchThen" controls muted playsinline preload="metadata" aria-label="Then clip for matching"></video><div class="buttons"><button id="markThen">Mark Then frame</button><span id="markThenText">Not marked</span></div></section>
+<section aria-labelledby="matchNowTitle"><h2 id="matchNowTitle">Now clip</h2><video id="matchNow" controls muted playsinline preload="metadata" aria-label="Now clip for matching"></video><div class="buttons"><button id="markNow">Mark Now frame</button><span id="markNowText">Not marked</span></div></section>
+</div><div class="buttons"><button class="main" id="syncMoments" disabled>Sync marked frames</button><button id="clearMarks">Clear marks</button></div></details>
+<div class="two"><label>Then caption (optional)<input id="thenCaption" placeholder="e.g. 1964" maxlength="32"></label><label>Now caption (optional)<input id="nowCaption" placeholder="e.g. 2026" maxlength="32"></label></div>
+<details class="end-paper" id="notePanel"><summary>End note (optional)</summary><p>A typewritten card after the footage. Leave it blank to skip it.</p><label for="note">Your short note</label><textarea id="note" rows="3" maxlength="160" placeholder="e.g. Mom took this at Kakabeka Falls in the 1960s."></textarea></details>
+<label>Preview position <output id="reviewTime">0.0 s</output><input id="scrub" type="range" min="0" max="6" step=".05" value="0"></label>
+<div class="buttons export"><button id="play">Play preview</button><button id="export" class="main">Create comparison video</button><button id="clean" disabled>Share / save Now video</button></div>
+<div id="result" hidden><h2>Comparison video ready</h2><video id="output" controls playsinline></video><div class="buttons"><button class="main" id="share">Share / save comparison</button><a id="download" download>Download comparison</a></div></div>
+</div>
+<div id="status" role="status" aria-live="polite"></div>
+</section><footer>Photos and clips stay in this browser. For camera access, open the app directly in Safari or Chrome.</footer>
+<dialog id="sampleDialog" aria-labelledby="sampleTitle"><h2 id="sampleTitle">Try a sample</h2><p>Illustrated waterfall clips. No personal photos needed.</p><div class="buttons"><button id="samplePhoto" class="main">Photo to video</button><button id="sampleStack">Two stacked videos</button><form method="dialog"><button>Cancel</button></form></div></dialog></main></body></html>
