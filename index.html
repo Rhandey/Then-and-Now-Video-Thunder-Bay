@@ -4,17 +4,18 @@ main{padding-left:max(clamp(12px,3vw,30px),env(safe-area-inset-left));padding-ri
 #captureDeck{padding:10px 12px;background-color:#292725;background-image:radial-gradient(#c5b29c22 .8px,transparent .9px);background-size:4px 4px;border-top:1px solid #51483e;justify-content:center;gap:8px 12px}
 #captureDeck #camera{background:#ead3aa;color:#221b15;border-color:#f1b47e;font-weight:700}
 #captureDeck:has(#stopCamera:not([hidden])) #camera{display:none}
-#captureDeck .shutter{background:linear-gradient(145deg,#39312b,#211d1a);border-color:#9f7960;min-height:58px;padding:7px 12px;color:#fff7ed}
-#captureDeck .shutter i{width:34px;height:34px;flex:0 0 34px;border:4px solid #d5c7b1;border-radius:50%;background:radial-gradient(circle at 35% 28%,#f98168 5%,#b4362b 65%,#771b16 100%);box-shadow:0 0 0 2px #bd774e,inset 0 0 0 2px #61231b}
-#captureDeck .shutter.active{background:#602d25;border-color:#f2a28e}
-#captureDeck .shutter.active i{border-radius:9px;background:#ed6c52}
+#captureDeck .shutter{position:relative;display:grid;place-items:center;width:76px;height:76px;min-width:76px;min-height:76px;padding:0;border:2px solid #d5c7b1;border-radius:50%;background:linear-gradient(145deg,#65554b,#1c1917 68%);box-shadow:0 2px 5px #0009,inset 0 0 0 3px #282320;touch-action:manipulation}
+#captureDeck .shutter i{display:block;width:54px;height:54px;border:1px solid #ff8f7c;border-radius:50%;background:radial-gradient(circle at 36% 24%,#f67060,#b72d28 58%,#771614 100%);box-shadow:inset 0 1px 2px #ffc0ad88,inset 0 -4px 8px #520e0c80;pointer-events:none}
+#captureDeck .shutter span{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#captureDeck .shutter:not(:disabled):active i{transform:scale(.92)}
+#captureDeck .shutter:focus-visible{outline:3px solid #ffd4a0;outline-offset:4px}
+#captureDeck .shutter.active i{width:32px;height:32px;border-radius:7px;background:#f35c4f}
 #captureDeck .check{min-height:44px;white-space:nowrap}
 #captureDeck #stopCamera{font-size:.85rem}
 .shooting-stage:has(#captureDeck:not([hidden])) canvas{max-height:48svh}
-@media (orientation:landscape) and (min-width:600px){
- .shooting-stage:has(#captureDeck:not([hidden])){grid-template-columns:minmax(0,1fr) clamp(146px,24vw,225px)}
+@media (orientation:landscape) and (min-width:480px){
+ .shooting-stage:has(#captureDeck:not([hidden])){grid-template-columns:minmax(0,1fr) clamp(142px,19vw,185px)}
  #captureDeck{display:flex;flex-direction:column;justify-content:center;flex-wrap:nowrap;gap:7px;padding:9px;border-top:0;border-left:1px solid #51483e}
- #captureDeck .shutter{min-height:52px}
  .shooting-stage:has(#captureDeck:not([hidden])) canvas{max-height:calc(100svh - 120px)}
 }
 @media (orientation:landscape) and (max-height:510px){
@@ -34,7 +35,7 @@ main{padding-left:max(clamp(12px,3vw,30px),env(safe-area-inset-left));padding-ri
 <div class="strip"><span id="viewLabel">Alignment viewer</span><span id="cameraStatus">Camera off</span></div>
 <div class="shooting-stage"><div class="viewer"><canvas id="screen" width="960" height="540" role="img" aria-label="Video alignment and comparison preview"></canvas><div id="empty"><strong>Match the past to the present.</strong><span>Load an old photo or video to begin.</span></div></div><div class="capture" id="captureDeck" role="group" aria-label="Camera controls">
 <button id="camera">Start camera</button>
-<button class="shutter" id="record" disabled><i aria-hidden="true"></i><span>Record video</span></button>
+<button class="shutter" id="record" type="button" disabled><i aria-hidden="true"></i><span>Record video</span></button>
 <label class="check"><input type="checkbox" id="mic" checked> Record sound</label>
 <button id="stopCamera" hidden>Turn camera off</button>
 </div></div>
