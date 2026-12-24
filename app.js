@@ -1,12 +1,12 @@
 'use strict';
 const $=id=>document.getElementById(id), screen=$('screen'), brush=screen.getContext('2d');
 const makeVideo=()=>{const v=document.createElement('video');v.playsInline=true;v.preload='auto';return v};
-const state={then:null,now:null,live:null,rec:null,tab:'align',busy:false,tick:0,at:0,out:null,graph:null,marks:{Then:null,Now:null}};
+const state={then:null,now:null,live:null,viewImported:false,rec:null,tab:'align',busy:false,tick:0,at:0,out:null,graph:null,marks:{Then:null,Now:null}};
 const num=(id,fallback=0)=>Number.isFinite($(id).valueAsNumber)?$(id).valueAsNumber:fallback;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), say=s=>$('status').textContent=s;
 const mediaURL=f=>URL.createObjectURL(f);
 const oldVideo=()=>state.then?.kind==='video';
-const modern=()=>state.live?.el||state.now?.el;
+const modern=()=>state.viewImported&&state.now?state.now.el:state.live?.el||state.now?.el;
 const nowTime=()=>clamp(num('nowStart'),0,Math.max(0,(state.now?.el.duration||0)-.5));
 const thenTime=()=>clamp(num('thenStart'),0,Math.max(0,(state.then?.el.duration||0)-.5));
 const stack=()=>$('layout').value==='stack';
@@ -40,7 +40,7 @@ function replace(kind,a){closeMatch(true);if(kind==='now')clearGraph();detach(st
 async function loadFile(kind,file){if(!file||state.busy||state.rec)return;const url=mediaURL(file);try{
  setBusy(true);stopPreview();const picture=file.type.startsWith('image/')||/\.(jpe?g|png|webp|heic|gif|avif)$/i.test(file.name);
  if(kind==='now'&&picture)throw Error('Choose a video for Now.');
- const a=await asset(url,picture?'photo':'video',file.name,file);replace(kind,a);say(kind==='then'?(state.live?'Reference loaded. The camera is ready.':'Reference loaded. Start the camera or import a new clip.'):'Now clip loaded. Open Finish & save to review it.');
+ const a=await asset(url,picture?'photo':'video',file.name,file);if(kind==='now')state.viewImported=true;replace(kind,a);say(kind==='then'?(state.live?'Reference loaded. The camera is ready.':'Reference loaded. Start the camera or import a new clip.'):'Now clip loaded. Align it, then open Finish & save.');
  }catch(e){URL.revokeObjectURL(url);say(e.message)}finally{setBusy(false);recoverCamera()}
 }
 function dimensions(el){return el?[el.videoWidth||el.naturalWidth||0,el.videoHeight||el.naturalHeight||0]:[0,0]}
@@ -94,7 +94,7 @@ function composite(c,ctx,t,editing){const stacked=!editing&&stack()&&state.then&
 const layer=document.createElement('canvas'),layerCtx=layer.getContext('2d');
 function sync(){
  const t=state.then,n=state.now,l=state.live;
- $('thenName').textContent=t?.name||'Nothing loaded';$('nowName').textContent=l?'Live preview':n?.name||'Nothing recorded or imported';
+ $('thenName').textContent=t?.name||'Nothing loaded';$('nowName').textContent=l&&!state.viewImported?'Live preview':n?.name||'Nothing recorded or imported';
  $('referenceTools').hidden=!oldVideo();$('thenStartLabel').hidden=!oldVideo();$('fadeLabel').hidden=stack();$('holdLabel').hidden=stack()||t?.kind!=='photo';$('matchPanel').hidden=!stack()||!oldVideo()||!n;
  $('cameraStatus').textContent=state.rec?'Recording':l?'Camera on':starting?'Opening camera…':'Camera off';$('camera').disabled=starting||!!l||state.busy||!!state.rec;$('stopCamera').hidden=!l;$('stopCamera').disabled=!!state.rec||state.busy;
  $('record').disabled=!l||state.busy;$('record').classList.toggle('active',!!state.rec);$('record').lastElementChild.textContent=state.rec?'Stop recording':'Record video';
@@ -156,7 +156,7 @@ function record(){
  if(!stream.getVideoTracks().some(t=>t.readyState==='live')){recoverCamera();say('Reconnecting the camera. Tap Record again when the preview returns.');return}
  try{
    const input=new MediaStream([...stream.getVideoTracks(),...($('mic').checked?stream.getAudioTracks().filter(t=>t.readyState==='live'):[])]);
-   const rec=recorder(input);rec.start();const data=collect(rec);state.rec=rec;
+   const rec=recorder(input);rec.start();const data=collect(rec);state.viewImported=false;state.rec=rec;
    const max=setTimeout(()=>{if(rec.state==='recording')rec.stop()},30000);sync();say('Recording the clean camera feed. Tap Stop when ready.');
    data.then(async blob=>{clearTimeout(max);const url=mediaURL(blob);try{const a=await asset(url,'video','Recorded Now clip',blob);replace('now',a);say('Recording ready. Open Finish & save to make your comparison.')}catch(e){URL.revokeObjectURL(url);say(e.message)}})
    .catch(e=>say(e.message)).finally(()=>{clearTimeout(max);state.rec=null;sync();recoverCamera()});
@@ -223,7 +223,7 @@ async function sample(stacked=false){
  if(state.busy||state.rec)return;if((state.then||state.now)&&!confirm('Replace the current photo and video with the sample? Save any new footage you want to keep first.'))return;
  setBusy(true);stopPreview();try{const response=await fetch('sample-now.mp4');if(!response.ok)throw Error('The sample clip could not be loaded.');const blob=await response.blob();const u=mediaURL(blob);
  let ab;try{ab=await Promise.all([asset(stacked?'sample-then.mp4':'sample-then.jpg',stacked?'video':'photo',stacked?'Sample · archival-style video':'Sample · archival-style still'),asset(u,'video','Sample · moving waterfall',blob)])}catch(e){URL.revokeObjectURL(u);throw e}
- replace('then',ab[0]);replace('now',ab[1]);$('layout').value=stacked?'stack':'fade';$('length').value=6;$('fade').value=2;$('hold').value=2;$('note').value='';$('notePanel').open=false;$('thenCaption').value='';$('nowCaption').value='';setBusy(false);await tab('align');say(stacked?'Two sample clips loaded. Open Finish & save to watch them together.':'Sample ready. Adjust the overlay, or open Finish & save to see the fade.');
+ state.viewImported=true;replace('then',ab[0]);replace('now',ab[1]);$('layout').value=stacked?'stack':'fade';$('length').value=6;$('fade').value=2;$('hold').value=2;$('note').value='';$('notePanel').open=false;$('thenCaption').value='';$('nowCaption').value='';setBusy(false);await tab('align');say(stacked?'Two sample clips loaded. Open Finish & save to watch them together.':'Sample ready. Adjust the overlay, or open Finish & save to see the fade.');
  }catch(e){say(e.message)}finally{setBusy(false)}
 }
 $('sample').onclick=()=>$('sampleDialog').showModal();$('samplePhoto').onclick=()=>{$('sampleDialog').close();sample(false)};$('sampleStack').onclick=()=>{$('sampleDialog').close();sample(true)};$('loadThen').onclick=()=>$('thenFile').click();$('loadNow').onclick=()=>$('nowFile').click();
