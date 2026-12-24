@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1a1a19"><title>Then &amp; Now Video Thunder Bay</title><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css"><script defer src="app.js?v=camera-flow2"></script><style id="viewfinder-capture-layout">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1a1a19"><title>Then &amp; Now Video Thunder Bay</title><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css"><script defer src="app.js?v=soft-zoom1"></script><style id="viewfinder-capture-layout">
 main{padding-left:max(clamp(12px,3vw,30px),env(safe-area-inset-left));padding-right:max(clamp(12px,3vw,30px),env(safe-area-inset-right))}
 .shooting-stage{display:grid;min-width:0}.video-column,.video-column>.viewer{min-width:0}
 .finder-glass{position:relative;justify-self:center;max-width:100%;line-height:0}
@@ -62,6 +62,22 @@ main{padding-left:max(clamp(12px,3vw,30px),env(safe-area-inset-left));padding-ri
  .deck>.strip{padding:5px 11px;font-size:.8rem}
  #captureDeck .check{min-height:36px}
 }
+#captureDeck .record-controls{min-width:0;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+#captureDeck .zoom-dock{min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;flex:1 0 100%;padding:0 4px;border:0;background:transparent}
+.zoom-dock label{font-size:.79rem;font-weight:700;letter-spacing:.025em}
+.zoom-dock output{float:none;font:600 .76rem ui-monospace,monospace;color:#ffd19e}
+.zoom-dock input[type=range]{grid-column:auto;touch-action:none}
+.zoom-dock input:disabled{opacity:.48;cursor:default}
+@media (orientation:landscape) and (min-width:480px){
+ .shooting-stage:has(#captureDeck:not([hidden])){grid-template-columns:minmax(0,1fr) clamp(169px,23vw,219px)}
+ #captureDeck{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:7px;padding-inline:8px}
+ #captureDeck .record-controls{flex-direction:column;flex-wrap:nowrap;gap:7px}
+ #captureDeck .check{font-size:.78rem;gap:5px}
+ #captureDeck #stopCamera,#captureDeck #camera{font-size:.78rem;padding-inline:6px}
+ #captureDeck .zoom-dock{display:flex;flex-direction:column;width:44px;gap:3px;padding:1px 0;align-self:stretch;justify-content:center;border-left:1px solid #67574a;box-shadow:inset 2px 0 5px #17141270}
+ .zoom-dock .zoom-slot{position:relative;display:block;width:44px;height:clamp(108px,39svh,245px)}
+ .zoom-dock .zoom-slot input[type=range]{position:absolute;left:50%;top:50%;width:clamp(108px,39svh,245px);transform:translate(-50%,-50%) rotate(-90deg)}
+}
 </style></head>
 <body><main>
 <header><img src="icon.svg" alt="" width="52" height="52"><div><h1>Then &amp; Now Video Thunder Bay</h1><p>Rephotography in motion</p></div><button id="sample">Try a sample</button></header>
@@ -82,10 +98,11 @@ main{padding-left:max(clamp(12px,3vw,30px),env(safe-area-inset-left));padding-ri
 <div class="film-control" id="fadeControl"><div class="film-panel"><label for="opacity">Fade old image <output id="opacityText" for="opacity" aria-hidden="true">40%</output></label><input id="opacity" type="range" min="0" max="100" value="40"><button type="button" id="finderToggle" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M12 8v8m-4-4h8"/></svg>Guides</button></div></div>
 <div class="film-control" id="reviewControl" hidden><div class="film-panel"><label for="scrub">Preview position <output id="reviewTime" for="scrub" aria-hidden="true">0.0 s</output></label><input id="scrub" type="range" min="0" max="6" step=".05" value="0"></div></div>
 </div><div class="capture" id="captureDeck" role="group" aria-label="Camera controls">
-<button id="camera">Start camera</button>
+<div class="record-controls"><button id="camera">Start camera</button>
 <button class="shutter" id="record" type="button" disabled><i aria-hidden="true"></i><span>Record video</span></button>
 <label class="check"><input type="checkbox" id="mic" checked> Record sound</label>
-<button id="stopCamera" hidden>Turn camera off</button>
+<button id="stopCamera" hidden>Turn camera off</button></div>
+<div class="film-control zoom-dock"><label for="liveZoom">Zoom</label><div class="zoom-slot"><input id="liveZoom" type="range" min="1" max="1.5" step=".01" value="1" aria-label="Camera zoom" aria-valuetext="1 times" disabled></div><output id="liveZoomValue" for="liveZoom" aria-hidden="true">1.00×</output></div>
 </div></div>
 <nav aria-label="Workbench"><button id="alignTab" data-tab="align" aria-pressed="true">Align &amp; record</button><button id="finishTab" data-tab="finish" aria-pressed="false">Finish &amp; save</button></nav>
 <div class="body" id="align">
