@@ -38,10 +38,10 @@ function clearResult(){if(state.out){$('output').pause();$('output').removeAttri
 function resetTune(){for(const [id,v] of Object.entries({shiftX:0,shiftY:0,scale:100,turn:0}))$(id).value=v}
 function replace(kind,a){closeMatch(true);if(kind==='now')clearGraph();detach(state[kind]);state[kind]=a;clearResult();resetTune();state.at=0;$(kind+'Start').value=0;sync()}
 async function loadFile(kind,file){if(!file||state.busy||state.rec)return;const url=mediaURL(file);try{
- setBusy(true);stopPreview();stopLive();const picture=file.type.startsWith('image/')||/\.(jpe?g|png|webp|heic|gif|avif)$/i.test(file.name);
+ setBusy(true);stopPreview();const picture=file.type.startsWith('image/')||/\.(jpe?g|png|webp|heic|gif|avif)$/i.test(file.name);
  if(kind==='now'&&picture)throw Error('Choose a video for Now.');
- const a=await asset(url,picture?'photo':'video',file.name,file);replace(kind,a);say(kind==='then'?'Reference loaded. Start the camera or import a new clip.':'Now clip loaded. Align it, then open Finish & save.');
- }catch(e){URL.revokeObjectURL(url);say(e.message)}finally{setBusy(false)}
+ const a=await asset(url,picture?'photo':'video',file.name,file);replace(kind,a);say(kind==='then'?(state.live?'Reference loaded. The camera is ready.':'Reference loaded. Start the camera or import a new clip.'):'Now clip loaded. Open Finish & save to review it.');
+ }catch(e){URL.revokeObjectURL(url);say(e.message)}finally{setBusy(false);recoverCamera()}
 }
 function dimensions(el){return el?[el.videoWidth||el.naturalWidth||0,el.videoHeight||el.naturalHeight||0]:[0,0]}
 function frameSize(isStack=false){const [w,h]=dimensions(state.then?.el||modern());const ratio=clamp(w/h||16/9,.33,3);const limit=isStack?520:960;let width=Math.min(960,limit*ratio),height=width/ratio;return [Math.max(2,Math.round(width/2)*2),Math.max(2,Math.round(height/2)*2)]}
@@ -96,7 +96,7 @@ function sync(){
  const t=state.then,n=state.now,l=state.live;
  $('thenName').textContent=t?.name||'Nothing loaded';$('nowName').textContent=l?'Live preview':n?.name||'Nothing recorded or imported';
  $('referenceTools').hidden=!oldVideo();$('thenStartLabel').hidden=!oldVideo();$('fadeLabel').hidden=stack();$('holdLabel').hidden=stack()||t?.kind!=='photo';$('matchPanel').hidden=!stack()||!oldVideo()||!n;
- $('cameraStatus').textContent=state.rec?'Recording':l?'Camera on':'Camera off';$('camera').disabled=!!l||state.busy||!!state.rec;$('stopCamera').hidden=!l;$('stopCamera').disabled=!!state.rec||state.busy;
+ $('cameraStatus').textContent=state.rec?'Recording':l?'Camera on':starting?'Opening camera…':'Camera off';$('camera').disabled=starting||!!l||state.busy||!!state.rec;$('stopCamera').hidden=!l;$('stopCamera').disabled=!!state.rec||state.busy;
  $('record').disabled=!l||state.busy;$('record').classList.toggle('active',!!state.rec);$('record').lastElementChild.textContent=state.rec?'Stop recording':'Record video';
  for(const id of ['loadThen','loadNow','sample','finishTab','alignTab','mic','refPlay'])$(id).disabled=state.busy||!!state.rec;
  $('clean').disabled=!n||state.busy;$('play').disabled=!t||!n||state.busy||length()<.3;$('export').disabled=$('play').disabled;
@@ -111,25 +111,56 @@ function sync(){
 }
 function setBusy(yes){state.busy=yes;for(const id of ['layout','sound','thenStart','nowStart','length','fade','thenCaption','nowCaption','hold','note','scrub','markThen','markNow','clearMarks'])$(id).disabled=yes;sync();updateMarks()}
 function stopPreview(){state.tick=0;state.now?.el.pause();if(oldVideo())state.then.el.pause();$('play').textContent='Play preview';if(state.graph)state.graph.monitor.gain.value=0;sync()}
-function stopLive(){if(!state.live)return;state.live.stream.getTracks().forEach(t=>t.stop());state.live.el.srcObject=null;state.live=null;sync()}
+function stopLive(){if(!state.live)return;const {stream,el}=state.live;state.live=null;stream.getTracks().forEach(t=>t.stop());el.srcObject=null;el.remove();sync()}
 async function tab(t){if(state.busy||state.rec)return;stopPreview();if(t==='finish')stopLive();else closeMatch();state.tab=t;state.at=0;
  for(const id of ['align','finish']){$(id).hidden=id!==t;$(id+'Tab').setAttribute('aria-pressed',String(id===t))}
  $('viewLabel').textContent=t==='align'?'Alignment viewer':'Comparison preview';sync();
  if(t==='finish')try{await seekBoth(0)}catch(e){say(e.message)}
+ else if(cameraWanted&&!state.live)camera().catch(()=>{});
 }
 function pickMime(){const strings=['video/mp4;codecs=avc1.42001f,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'];return strings.find(x=>MediaRecorder.isTypeSupported?.(x))||''}
 function recorder(stream,opts={}){const mime=pickMime();try{return new MediaRecorder(stream,{...opts,...(mime?{mimeType:mime}:{})})}catch{return new MediaRecorder(stream,opts)}}
 function collect(rec){const bins=[];return new Promise((ok,no)=>{rec.ondataavailable=e=>{if(e.data?.size)bins.push(e.data)};rec.onerror=e=>no(e.error||Error('Recording did not complete.'));rec.onstop=()=>{const type=rec.mimeType||bins[0]?.type||'video/webm';const out=new Blob(bins,{type:type.split(';')[0]});out.size?ok(out):no(Error('The recording was empty. Try again.'))}})}
-async function camera(){if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){say('Camera recording isn’t available here. Open directly in Safari or Chrome, or import a new video.');return}
- setBusy(true);let stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:$('mic').checked});const el=makeVideo();el.muted=true;await waitMedia(el,'loadeddata',()=>el.srcObject=stream);await el.play();state.live={stream,el};
- say('Camera ready. Use the overlay slider to line up the shot.');}catch(e){stream?.getTracks().forEach(t=>t.stop());say('Couldn’t open camera. Check browser permissions or try again with camera sound off. You can also import a clip.')}finally{setBusy(false)}
+let starting=false, cameraWanted=true, resumeFromCache=false;
+const videoSettings={facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}};
+async function camera(){
+ if(starting||state.live||state.tab!=='align'||document.hidden)return;
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){cameraWanted=false;say('To record, open this page directly in Safari or Chrome. You can also import a clip.');return}
+ cameraWanted=true;starting=true;setBusy(true);let stream,el;const sound=$('mic').checked;
+ try{
+   try{stream=await navigator.mediaDevices.getUserMedia({video:videoSettings,audio:sound})}
+   catch(e){if(!sound||!['NotAllowedError','NotFoundError','NotReadableError','OverconstrainedError'].includes(e.name))throw e;stream=await navigator.mediaDevices.getUserMedia({video:videoSettings,audio:false})}
+   if(!cameraWanted){stream.getTracks().forEach(t=>t.stop());return}
+   el=makeVideo();el.muted=true;el.autoplay=true;el.setAttribute('aria-hidden','true');el.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+   document.body.append(el);
+   await waitMedia(el,'loadeddata',()=>{el.srcObject=stream;el.play().catch(()=>{})});
+   if(!cameraWanted){stream.getTracks().forEach(t=>t.stop());el.srcObject=null;el.remove();return}
+   state.live={stream,el};
+   for(const track of stream.getVideoTracks())track.addEventListener('ended',()=>{if(state.live?.stream===stream)recoverCamera()});
+   await el.play().catch(()=>{});
+   if(sound&&!stream.getAudioTracks().length){$('mic').checked=false;say('Camera ready. Microphone unavailable, so this clip will be silent.')}
+   else say('Camera ready. Line up your shot, then tap the red button.');
+ }catch(e){stream?.getTracks().forEach(t=>t.stop());if(el){el.srcObject=null;el.remove()}cameraWanted=false;say('Camera didn’t open. Tap Start camera to try again, or check this site’s camera permission in Safari.')}
+ finally{starting=false;setBusy(false)}
 }
-function record(){if(state.rec){if(state.rec.state==='recording')state.rec.stop();return}if(!state.live)return;
- try{const rec=recorder(state.live.stream);const data=collect(rec);state.rec=rec;state.recordedAt=performance.now();
- rec.start(500);const max=setTimeout(()=>{if(rec.state==='recording')rec.stop()},30000);sync();say('Recording the clean camera feed. Tap Stop when ready.');
- data.then(async blob=>{clearTimeout(max);const url=mediaURL(blob);try{const a=await asset(url,'video','Recorded Now clip',blob);replace('now',a);say('Recording ready. Open Finish & save to make your comparison.')}catch(e){URL.revokeObjectURL(url);say(e.message)} })
- .catch(e=>say(e.message)).finally(()=>{clearTimeout(max);state.rec=null;stopLive();sync()});
- }catch(e){state.rec=null;sync();say(e.message)}
+function recoverCamera(){
+ if(!cameraWanted||document.hidden||state.busy||state.rec||state.tab!=='align'||!state.live)return;
+ const {stream,el}=state.live;
+ if(!stream.getVideoTracks().some(t=>t.readyState==='live')){stopLive();camera().catch(()=>{})}
+ else if(el.paused)el.play().catch(()=>{say('Tap the viewfinder to resume the camera.')});
+}
+function record(){
+ if(state.rec){if(state.rec.state==='recording')state.rec.stop();return}
+ if(!state.live||state.busy)return;
+ const stream=state.live.stream;
+ if(!stream.getVideoTracks().some(t=>t.readyState==='live')){recoverCamera();say('Reconnecting the camera. Tap Record again when the preview returns.');return}
+ try{
+   const input=new MediaStream([...stream.getVideoTracks(),...($('mic').checked?stream.getAudioTracks().filter(t=>t.readyState==='live'):[])]);
+   const rec=recorder(input);rec.start();const data=collect(rec);state.rec=rec;
+   const max=setTimeout(()=>{if(rec.state==='recording')rec.stop()},30000);sync();say('Recording the clean camera feed. Tap Stop when ready.');
+   data.then(async blob=>{clearTimeout(max);const url=mediaURL(blob);try{const a=await asset(url,'video','Recorded Now clip',blob);replace('now',a);say('Recording ready. Open Finish & save to make your comparison.')}catch(e){URL.revokeObjectURL(url);say(e.message)}})
+   .catch(e=>say(e.message)).finally(()=>{clearTimeout(max);state.rec=null;sync();recoverCamera()});
+ }catch(e){state.rec=null;sync();say('Couldn’t start recording. '+(e.message||'Try again.'))}
 }
 function graph(use){const v=state.now.el;if(!use){v.muted=true;if(state.graph){state.graph.monitor.gain.value=0;state.graph.send.gain.value=0;}return null}
  if(!state.graph){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('Audio mixing unavailable. Turn off Use Now sound to export.');
@@ -190,15 +221,15 @@ function shareVideo(blob,base,name){if(!blob)return;const filename=name||base+'.
 function download(blob,name){const a=document.createElement('a');const url=mediaURL(blob);a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);say('Download requested. Check your browser’s Downloads if it doesn’t open Photos.')}
 async function sample(stacked=false){
  if(state.busy||state.rec)return;if((state.then||state.now)&&!confirm('Replace the current photo and video with the sample? Save any new footage you want to keep first.'))return;
- setBusy(true);stopPreview();stopLive();try{const response=await fetch('sample-now.mp4');if(!response.ok)throw Error('The sample clip could not be loaded.');const blob=await response.blob();const u=mediaURL(blob);
+ setBusy(true);stopPreview();try{const response=await fetch('sample-now.mp4');if(!response.ok)throw Error('The sample clip could not be loaded.');const blob=await response.blob();const u=mediaURL(blob);
  let ab;try{ab=await Promise.all([asset(stacked?'sample-then.mp4':'sample-then.jpg',stacked?'video':'photo',stacked?'Sample · archival-style video':'Sample · archival-style still'),asset(u,'video','Sample · moving waterfall',blob)])}catch(e){URL.revokeObjectURL(u);throw e}
  replace('then',ab[0]);replace('now',ab[1]);$('layout').value=stacked?'stack':'fade';$('length').value=6;$('fade').value=2;$('hold').value=2;$('note').value='';$('notePanel').open=false;$('thenCaption').value='';$('nowCaption').value='';setBusy(false);await tab('align');say(stacked?'Two sample clips loaded. Open Finish & save to watch them together.':'Sample ready. Adjust the overlay, or open Finish & save to see the fade.');
  }catch(e){say(e.message)}finally{setBusy(false)}
 }
 $('sample').onclick=()=>$('sampleDialog').showModal();$('samplePhoto').onclick=()=>{$('sampleDialog').close();sample(false)};$('sampleStack').onclick=()=>{$('sampleDialog').close();sample(true)};$('loadThen').onclick=()=>$('thenFile').click();$('loadNow').onclick=()=>$('nowFile').click();
 for(const k of ['then','now'])$(k+'File').onchange=e=>{loadFile(k,e.target.files[0]);e.target.value=''};
-$('alignTab').onclick=()=>tab('align');$('finishTab').onclick=()=>tab('finish');$('camera').onclick=camera;$('stopCamera').onclick=stopLive;$('record').onclick=record;
-$('mic').onchange=()=>{if(state.live){stopLive();say('Start the camera again to apply the sound setting.')}};
+$('alignTab').onclick=()=>tab('align');$('finishTab').onclick=()=>tab('finish');$('camera').onclick=camera;$('stopCamera').onclick=()=>{cameraWanted=false;stopLive();say('Camera off.')};$('record').onclick=record;
+$('mic').onchange=async()=>{if(!state.live)return;const enabled=$('mic').checked, tracks=state.live.stream.getAudioTracks().filter(t=>t.readyState==='live');if(tracks.length){tracks.forEach(t=>{t.enabled=enabled});return}if(!enabled)return;const live=state.live;setBusy(true);try{const sound=await navigator.mediaDevices.getUserMedia({audio:true});for(const t of sound.getAudioTracks()){if(state.live===live)live.stream.addTrack(t);else t.stop()}}catch(e){$('mic').checked=false;say('Microphone not available. The camera is still ready.')}finally{setBusy(false)}};
 $('refPlay').onclick=()=>{if(!oldVideo())return;const v=state.then.el;if(v.paused)v.play().catch(e=>say(e.message));else v.pause();sync()};
 $('refTime').oninput=()=>{if(oldVideo()){state.then.el.pause();state.then.el.currentTime=num('refTime');}};
 $('reset').onclick=resetTune;$('play').onclick=play;$('export').onclick=exportVideo;$('share').onclick=()=>shareVideo(state.out?.blob,'Then-and-Now');
@@ -206,10 +237,14 @@ $('clean').onclick=()=>shareVideo(state.now?.blob,'Now-video',state.now?.blob?.n
 $('scrub').oninput=()=>{const t=num('scrub');stopPreview();state.at=t;seekBoth(t).catch(()=>{});sync()};
 for(const id of ['layout','thenStart','nowStart','length','fade','hold','thenCaption','nowCaption','sound','note'])$(id).onchange=()=>{stopPreview();if(id==='layout')closeMatch();clearResult();state.at=0;seekBoth(0).catch(()=>{});sync()};
 $('note').oninput=()=>{if(state.tick)stopPreview();clearResult();state.at=Math.min(state.at,total());sync()};
-addEventListener('pagehide',()=>{if(state.rec?.state==='recording')state.rec.stop();stopLive()});
+screen.addEventListener('click',recoverCamera);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(cameraWanted&&!state.live&&!state.busy&&state.tab==='align')camera().catch(()=>{});else recoverCamera()}});
+addEventListener('pagehide',()=>{resumeFromCache=cameraWanted;cameraWanted=false;if(state.rec?.state==='recording')state.rec.stop();stopLive()});
+addEventListener('pageshow',e=>{if(e.persisted&&resumeFromCache&&state.tab==='align'){cameraWanted=true;camera().catch(()=>{})}});
+
 let lastPaint=0,lastSync=0;function loop(ms){
  if(state.tick){const dt=Math.max(0,(ms-state.tick)/1000);state.at=clamp(dt,0,total());if(dt>=length()){state.now.el.pause();if(oldVideo())state.then.el.pause();if(state.graph)state.graph.monitor.gain.value=0}if(dt>=total()-.015){state.at=total();stopPreview()}}
  if(ms-lastPaint>30){lastPaint=ms;composite(screen,brush,state.at,state.tab==='align')}
  if(ms-lastSync>150){lastSync=ms;sync()}
  requestAnimationFrame(loop);
-}sync();requestAnimationFrame(loop);
+}sync();requestAnimationFrame(loop);if(!document.hidden)camera().catch(()=>{});
