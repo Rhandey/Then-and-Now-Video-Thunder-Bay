@@ -1,6 +1,40 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1a1a19"><title>Then &amp; Now Video Thunder Bay</title><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png"><link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css"><script defer src="app.js?v=camera-flow2"></script><style id="viewfinder-capture-layout">
 main{padding-left:max(clamp(12px,3vw,30px),env(safe-area-inset-left));padding-right:max(clamp(12px,3vw,30px),env(safe-area-inset-right))}
-.shooting-stage{display:grid;min-width:0}.shooting-stage>.viewer{min-width:0}
+.shooting-stage{display:grid;min-width:0}.video-column,.video-column>.viewer{min-width:0}
+.finder-glass{position:relative;justify-self:center;max-width:100%;line-height:0}
+.viewer:has(#empty:not([hidden])) #videoFinderMarks{display:none}
+/* Faint etched glass guides with a fixed, level crosshair. Preview only; never part of capture. */
+#videoFinderMarks{position:absolute;inset:0;z-index:4;pointer-events:none;color:#f2e9cd;container-type:size}
+#videoFinderMarks svg{position:absolute;display:block;fill:none;stroke:currentColor;
+  filter:drop-shadow(0 .5px .65px #28251e8c)}
+#videoFinderMarks .finder-brackets{inset:0;width:100%;height:100%;opacity:.45}
+.finder-brackets path{vector-effect:non-scaling-stroke;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
+#videoFinderMarks .finder-focus{width:clamp(52px,24cqmin,126px);height:auto;top:50%;left:50%;
+  transform:translate(-50%,-50%);opacity:.56}
+.finder-focus .glass-ring{stroke-width:1}
+.finder-focus .glass-ring-inner{opacity:.47;stroke-width:.85}
+.finder-focus .focus-crosshair{opacity:.92;stroke-width:1.15;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.finder-scale{position:absolute;bottom:7%;left:50%;transform:translateX(-50%);white-space:nowrap;
+  font:600 clamp(9px,1.9vw,12px)/1 ui-monospace,monospace;letter-spacing:.13em;
+  opacity:.67;text-shadow:0 1px 2px #262219a0}
+.finder-scale b{color:#ffdca4}
+@container (max-height:220px){.finder-scale{display:none}}
+#videoFinderMarks[hidden],.film-control[hidden],#finderToggle[hidden]{display:none}
+.film-control{min-width:0;background:linear-gradient(180deg,#262320,#171513);border-top:1px solid #625245;border-bottom:1px solid #3c332c;padding:6px 13px 3px;color:#f7ead8}
+.film-panel{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:center}
+.film-panel label{font-size:.81rem;font-weight:700;letter-spacing:.035em}
+.film-panel output{float:none;margin-left:.38em;color:#ffbf88;font:600 .78rem ui-monospace,monospace}
+#finderToggle{grid-column:2;grid-row:1 / 3;padding:5px 9px;min-height:44px;font-size:.76rem;white-space:nowrap;gap:6px}
+#finderToggle[aria-pressed=true]{border-color:#ad805c;color:#ffcf9b}
+#finderToggle svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.4}
+.film-control input[type=range]{appearance:none;-webkit-appearance:none;grid-column:1;display:block;width:100%;height:44px;min-height:44px;margin:0;border:0;padding:0;background:transparent;cursor:ew-resize;touch-action:pan-y}
+#reviewControl .film-panel{grid-template-columns:minmax(0,1fr)}
+.film-control input::-webkit-slider-runnable-track{height:10px;border-radius:99px;border:1px solid #796451;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#cfab852e calc(10% - 1px) 10%),linear-gradient(#0e0c0b,#49372b);box-shadow:inset 0 1px 3px #0009,0 1px 0 #e5b49022}
+.film-control input::-moz-range-track{height:8px;border-radius:99px;border:1px solid #796451;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#cfab852e calc(10% - 1px) 10%),linear-gradient(#0e0c0b,#49372b);box-shadow:inset 0 1px 3px #0009,0 1px 0 #e5b49022}
+.film-control input::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:34px;height:34px;margin-top:-13px;border-radius:50%;border:1px solid #ecd8b8;background:radial-gradient(circle,#a84e2e 0 10%,#e68956 12% 15%,#423329 17% 28%,transparent 30%),repeating-conic-gradient(from 0deg,#c0ae96 0deg 6deg,#857362 7deg 12deg);box-shadow:inset 0 0 0 3px #332c27,inset 0 0 0 5px #b59f86,0 2px 5px #000b}
+.film-control input::-moz-range-thumb{width:32px;height:32px;border-radius:50%;border:1px solid #ecd8b8;background:radial-gradient(circle,#a84e2e 0 10%,#e68956 12% 15%,#423329 17% 28%,transparent 30%),repeating-conic-gradient(from 0deg,#c0ae96 0deg 6deg,#857362 7deg 12deg);box-shadow:inset 0 0 0 3px #332c27,inset 0 0 0 5px #b59f86,0 2px 5px #000b}
+@media (forced-colors:active){.film-control input[type=range]{appearance:auto;-webkit-appearance:auto}}
+
 #captureDeck{padding:10px 12px;background-color:#292725;background-image:radial-gradient(#c5b29c22 .8px,transparent .9px);background-size:4px 4px;border-top:1px solid #51483e;justify-content:center;gap:8px 12px}
 #captureDeck #camera{background:#ead3aa;color:#221b15;border-color:#f1b47e;font-weight:700}
 #captureDeck:has(#stopCamera:not([hidden])) #camera{display:none}
@@ -16,7 +50,7 @@ main{padding-left:max(clamp(12px,3vw,30px),env(safe-area-inset-left));padding-ri
 @media (orientation:landscape) and (min-width:480px){
  .shooting-stage:has(#captureDeck:not([hidden])){grid-template-columns:minmax(0,1fr) clamp(142px,19vw,185px)}
  #captureDeck{display:flex;flex-direction:column;justify-content:center;flex-wrap:nowrap;gap:7px;padding:9px;border-top:0;border-left:1px solid #51483e}
- .shooting-stage:has(#captureDeck:not([hidden])) canvas{max-height:calc(100svh - 120px)}
+ .shooting-stage:has(#captureDeck:not([hidden])) canvas{max-height:calc(100svh - 160px)}
 }
 @media (orientation:landscape) and (max-height:510px){
  main{padding-top:6px}
@@ -33,7 +67,21 @@ main{padding-left:max(clamp(12px,3vw,30px),env(safe-area-inset-left));padding-ri
 <header><img src="icon.svg" alt="" width="52" height="52"><div><h1>Then &amp; Now Video Thunder Bay</h1><p>Rephotography in motion</p></div><button id="sample">Try a sample</button></header>
 <section class="deck" aria-label="Video workbench">
 <div class="strip"><span id="viewLabel">Alignment viewer</span><span id="cameraStatus">Camera off</span></div>
-<div class="shooting-stage"><div class="viewer"><canvas id="screen" width="960" height="540" role="img" aria-label="Video alignment and comparison preview"></canvas><div id="empty"><strong>Match the past to the present.</strong><span>Load an old photo or video to begin.</span></div></div><div class="capture" id="captureDeck" role="group" aria-label="Camera controls">
+<div class="shooting-stage"><div class="video-column"><div class="viewer"><div class="finder-glass"><canvas id="screen" width="960" height="540" role="img" aria-label="Video alignment and comparison preview"></canvas><div id="videoFinderMarks" aria-hidden="true">
+        <svg class="finder-brackets" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M5 17V10Q5 7 8 7H16 M84 7H92Q95 7 95 10V17 M5 83V90Q5 93 8 93H16 M84 93H92Q95 93 95 90V83"/>
+        </svg>
+        <svg class="finder-focus" viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="glass-ring" cx="50" cy="50" r="44"/>
+          <circle class="glass-ring-inner" cx="50" cy="50" r="41" stroke-dasharray=".55 1.8"/>
+          <circle class="glass-ring" cx="50" cy="50" r="21"/>
+          <path class="focus-crosshair" d="M24 50H76 M50 32V68"/>
+        </svg>
+        <span class="finder-scale">−3·2·1·<b>0</b>·1·2·3+</span>
+      </div></div><div id="empty"><strong>Match the past to the present.</strong><span>Load an old photo or video to begin.</span></div></div>
+<div class="film-control" id="fadeControl"><div class="film-panel"><label for="opacity">Fade old image <output id="opacityText" for="opacity" aria-hidden="true">40%</output></label><input id="opacity" type="range" min="0" max="100" value="40"><button type="button" id="finderToggle" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4M12 8v8m-4-4h8"/></svg>Guides</button></div></div>
+<div class="film-control" id="reviewControl" hidden><div class="film-panel"><label for="scrub">Preview position <output id="reviewTime" for="scrub" aria-hidden="true">0.0 s</output></label><input id="scrub" type="range" min="0" max="6" step=".05" value="0"></div></div>
+</div><div class="capture" id="captureDeck" role="group" aria-label="Camera controls">
 <button id="camera">Start camera</button>
 <button class="shutter" id="record" type="button" disabled><i aria-hidden="true"></i><span>Record video</span></button>
 <label class="check"><input type="checkbox" id="mic" checked> Record sound</label>
@@ -43,7 +91,7 @@ main{padding-left:max(clamp(12px,3vw,30px),env(safe-area-inset-left));padding-ri
 <div class="body" id="align">
 <div class="inputs"><div><p class="eyebrow">Then · reference</p><button id="loadThen">Open old photo or video</button><p class="filename" id="thenName">Nothing loaded</p></div><div><p class="eyebrow">Now · new footage</p><button id="loadNow">Import new video</button><p class="filename" id="nowName">Nothing recorded or imported</p></div></div>
 <input type="file" id="thenFile" accept="image/*,video/*" hidden><input type="file" id="nowFile" accept="video/*" hidden>
-<div class="controls"><label>Then overlay <output id="opacityText">40%</output><input id="opacity" type="range" min="0" max="100" value="40"></label><div id="referenceTools" hidden><label>Old clip position <output id="refText">0.0 s</output><input id="refTime" type="range" min="0" max="0" step=".05" value="0"></label><button id="refPlay">Play old clip</button></div>
+<div class="controls"><div id="referenceTools" hidden><label>Old clip position <output id="refText">0.0 s</output><input id="refTime" type="range" min="0" max="0" step=".05" value="0"></label><button id="refPlay">Play old clip</button></div>
 <details><summary>Fine-tune the Now video</summary><p>The old image stays fixed. Adjust only the imported or recorded video.</p><div class="tune">
 <label>Left / right<input id="shiftX" type="range" min="-35" max="35" value="0"></label><label>Up / down<input id="shiftY" type="range" min="-35" max="35" value="0"></label><label>Zoom<input id="scale" type="range" min="100" max="250" value="100"></label><label>Rotation<input id="turn" type="range" min="-20" max="20" step=".2" value="0"></label><button id="reset">Reset alignment</button></div></details></div>
 <p class="hint">The old image is a guide only. It won’t appear in your clean recording.</p>
@@ -59,7 +107,7 @@ main{padding-left:max(clamp(12px,3vw,30px),env(safe-area-inset-left));padding-ri
 </div><div class="buttons"><button class="main" id="syncMoments" disabled>Sync marked frames</button><button id="clearMarks">Clear marks</button></div></details>
 <div class="two"><label>Then caption (optional)<input id="thenCaption" placeholder="e.g. 1964" maxlength="32"></label><label>Now caption (optional)<input id="nowCaption" placeholder="e.g. 2026" maxlength="32"></label></div>
 <details class="end-paper" id="notePanel"><summary>End note (optional)</summary><p>A typewritten card after the footage. Leave it blank to skip it.</p><label for="note">Your short note</label><textarea id="note" rows="3" maxlength="160" placeholder="e.g. Mom took this at Kakabeka Falls in the 1960s."></textarea></details>
-<label>Preview position <output id="reviewTime">0.0 s</output><input id="scrub" type="range" min="0" max="6" step=".05" value="0"></label>
+
 <div class="buttons export"><button id="play">Play preview</button><button id="export" class="main">Create comparison video</button><button id="clean" disabled>Share / save Now video</button></div>
 <div id="result" hidden><h2>Comparison video ready</h2><video id="output" controls playsinline></video><div class="buttons"><button class="main" id="share">Share / save comparison</button><a id="download" download>Download comparison</a></div></div>
 </div>
@@ -67,8 +115,11 @@ main{padding-left:max(clamp(12px,3vw,30px),env(safe-area-inset-left));padding-ri
 </section><footer>Photos and clips stay in this browser. For camera access, open the app directly in Safari or Chrome.</footer>
 <dialog id="sampleDialog" aria-labelledby="sampleTitle"><h2 id="sampleTitle">Try a sample</h2><p>Illustrated waterfall clips. No personal photos needed.</p><div class="buttons"><button id="samplePhoto" class="main">Photo to video</button><button id="sampleStack">Two stacked videos</button><form method="dialog"><button>Cancel</button></form></div></dialog></main><script>
 document.addEventListener('DOMContentLoaded',()=>{
-const dock=document.getElementById('captureDeck'), align=document.getElementById('alignTab'), finish=document.getElementById('finishTab');
-function syncCaptureDeck(){dock.hidden=finish.getAttribute('aria-pressed')==='true'}
+const dock=document.getElementById('captureDeck'),finish=document.getElementById('finishTab');
+const marks=document.getElementById('videoFinderMarks'),toggle=document.getElementById('finderToggle');
+const fade=document.getElementById('fadeControl'),review=document.getElementById('reviewControl');
+function syncCaptureDeck(){const finishing=finish.getAttribute('aria-pressed')==='true';dock.hidden=fade.hidden=finishing;review.hidden=!finishing;marks.hidden=finishing||toggle.getAttribute('aria-pressed')!=='true'}
+toggle.onclick=()=>{toggle.setAttribute('aria-pressed',String(toggle.getAttribute('aria-pressed')!=='true'));syncCaptureDeck()};
 new MutationObserver(syncCaptureDeck).observe(finish,{attributes:true,attributeFilter:['aria-pressed']});
 syncCaptureDeck();
 });
