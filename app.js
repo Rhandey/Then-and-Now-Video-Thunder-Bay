@@ -47,7 +47,7 @@ function zoomCrop(){
  const native=nativeZoomSession?.actual??1, target=zoomTarget();
  return Math.max(1,target/(nativeZoomSession?.pending&&target>=1?Math.max(1,native):native));
 }
-const makeVideo=()=>{const v=document.createElement('video');v.playsInline=true;v.preload='auto';return v};
+const makeVideo=()=>{const v=document.createElement('video');v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';return v};
 const state={then:null,now:null,live:null,viewImported:false,rec:null,tab:'align',busy:false,tick:0,at:0,out:null,graph:null,marks:{Then:null,Now:null}};
 const num=(id,fallback=0)=>Number.isFinite($(id).valueAsNumber)?$(id).valueAsNumber:fallback;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)), say=s=>$('status').textContent=s;
@@ -70,22 +70,34 @@ function waitMedia(el,ev,act,ms=10000){return new Promise((resolve,reject)=>{
 async function seek(v,time){if(!v||!Number.isFinite(time))return;const at=clamp(time,0,Math.max(0,v.duration-.015));if(Math.abs(v.currentTime-at)<.032&&v.readyState>=2)return;await waitMedia(v,'seeked',()=>v.currentTime=at,3500)}
 async function asset(src,kind,name,blob){
  const el=kind==='photo'?new Image():makeVideo();if(kind==='video')el.muted=true;
- await waitMedia(el,kind==='photo'?'load':'loadeddata',()=>el.src=src);
+ if(kind==='photo')await waitMedia(el,'load',()=>el.src=src);
+ else{
+  el.setAttribute('aria-hidden','true');el.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+  document.body.append(el);
+  try{
+   await waitMedia(el,'loadedmetadata',()=>{el.src=src;el.load()},15000);
+   if(el.readyState<2)await waitMedia(el,'loadeddata',()=>{
+    if(Number.isFinite(el.duration)&&el.duration>.06)el.currentTime=.03;
+    el.play().catch(()=>{});
+   },10000);
+   el.pause();
+  }catch(e){el.pause();el.removeAttribute('src');el.load();el.remove();throw e}
+ }
  if(kind==='video'&&!Number.isFinite(el.duration)) {
    // Some locally recorded WebM files omit a duration until the media is scanned.
    await waitMedia(el,'durationchange',()=>el.currentTime=1e10,4000).catch(()=>{});
-   if(!Number.isFinite(el.duration)) throw Error('This clip has no readable duration. Try exporting it as an MP4 and importing again.');
+   if(!Number.isFinite(el.duration)){el.pause();el.removeAttribute('src');el.load();el.remove();throw Error('This clip has no readable duration. Try exporting it as an MP4 and importing again.');}
    await seek(el,0);
  }
  return {el,kind,name,src,blob};
 }
-function detach(a){if(!a)return;if(a.kind==='video'){a.el.pause();a.el.removeAttribute('src');a.el.load()}if(a.src.startsWith('blob:')) URL.revokeObjectURL(a.src)}
+function detach(a){if(!a)return;if(a.kind==='video'){a.el.pause();a.el.removeAttribute('src');a.el.load();a.el.remove()}if(a.src.startsWith('blob:')) URL.revokeObjectURL(a.src)}
 function clearGraph(){if(state.graph){state.graph.ctx.close().catch(()=>{});state.graph=null}}
 function clearResult(){if(state.out){$('output').pause();$('output').removeAttribute('src');$('output').load();URL.revokeObjectURL(state.out.url);state.out=null}$('result').hidden=true}
 function resetTune(){for(const [id,v] of Object.entries({shiftX:0,shiftY:0,scale:100,turn:0}))$(id).value=v}
 function replace(kind,a){closeMatch(true);if(kind==='now')clearGraph();detach(state[kind]);state[kind]=a;clearResult();resetTune();state.at=0;$(kind+'Start').value=0;sync()}
 async function loadFile(kind,file){if(!file||state.busy||state.rec)return;const url=mediaURL(file);try{
- setBusy(true);stopPreview();const picture=file.type.startsWith('image/')||/\.(jpe?g|png|webp|heic|gif|avif)$/i.test(file.name);
+ setBusy(true);stopPreview();say('Opening '+(kind==='then'?'Then reference':'Now clip')+'…');const picture=file.type.startsWith('image/')||/\.(jpe?g|png|webp|heic|gif|avif)$/i.test(file.name);
  if(kind==='now'&&picture)throw Error('Choose a video for Now.');
  const a=await asset(url,picture?'photo':'video',file.name,file);if(kind==='now')state.viewImported=true;replace(kind,a);say(kind==='then'?(state.live?'Reference loaded. The camera is ready.':'Reference loaded. Start the camera or import a new clip.'):'Now clip loaded. Align it, then open Finish & save.');
  }catch(e){URL.revokeObjectURL(url);say(e.message)}finally{setBusy(false);recoverCamera()}
@@ -174,22 +186,22 @@ const videoSettings={facingMode:{ideal:'environment'},width:{ideal:1920},height:
 async function camera(){
  if(starting||state.live||state.tab!=='align'||document.hidden)return;
  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){cameraWanted=false;say('To record, open this page directly in Safari or Chrome. You can also import a clip.');return}
- cameraWanted=true;starting=true;setBusy(true);let stream,el;const sound=$('mic').checked;
+ cameraWanted=true;starting=true;sync();let stream,el;const sound=$('mic').checked;
  try{
    try{stream=await navigator.mediaDevices.getUserMedia({video:videoSettings,audio:sound})}
    catch(e){if(!sound||!['NotAllowedError','NotFoundError','NotReadableError','OverconstrainedError'].includes(e.name))throw e;stream=await navigator.mediaDevices.getUserMedia({video:videoSettings,audio:false})}
-   if(!cameraWanted){stream.getTracks().forEach(t=>t.stop());return}
+   if(!cameraWanted||state.tab!=='align'){stream.getTracks().forEach(t=>t.stop());return}
    el=makeVideo();el.muted=true;el.autoplay=true;el.setAttribute('aria-hidden','true');el.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
    document.body.append(el);
    await waitMedia(el,'loadeddata',()=>{el.srcObject=stream;el.play().catch(()=>{})});
-   if(!cameraWanted){stream.getTracks().forEach(t=>t.stop());el.srcObject=null;el.remove();return}
+   if(!cameraWanted||state.tab!=='align'){stream.getTracks().forEach(t=>t.stop());el.srcObject=null;el.remove();return}
    state.live={stream,el};setupZoom(stream.getVideoTracks()[0]);
    for(const track of stream.getVideoTracks())track.addEventListener('ended',()=>{if(state.live?.stream===stream)recoverCamera()});
    await el.play().catch(()=>{});
-   if(sound&&!stream.getAudioTracks().length){$('mic').checked=false;say('Camera ready. Microphone unavailable, so this clip will be silent.')}
-   else say('Camera ready. Line up your shot, then tap the red button.');
- }catch(e){stream?.getTracks().forEach(t=>t.stop());if(el){el.srcObject=null;el.remove()}cameraWanted=false;say('Camera didn’t open. Tap Start camera to try again, or check this site’s camera permission in Safari.')}
- finally{starting=false;setBusy(false)}
+   if(sound&&!stream.getAudioTracks().length){$('mic').checked=false;if(!state.busy)say('Camera ready. Microphone unavailable, so this clip will be silent.')}
+   else if(!state.busy)say('Camera ready. Line up your shot, then tap the red button.');
+ }catch(e){stream?.getTracks().forEach(t=>t.stop());if(el){el.srcObject=null;el.remove()}cameraWanted=false;if(!state.busy)say('Camera didn’t open. Tap Start camera to try again, or check this site’s camera permission in Safari.')}
+ finally{starting=false;sync()}
 }
 function recoverCamera(){
  if(!cameraWanted||document.hidden||state.busy||state.rec||state.tab!=='align'||!state.live)return;
@@ -222,7 +234,11 @@ function record(){
     try{zoomCapture=makeZoomCapture(state.live.el);rec=recorder(new MediaStream([zoomCapture.track,...audio]));rec.start()}
     catch(e){zoomCapture?.cleanup();zoomCapture=null;zoomInCaptureSupported=false;zoomCurrent=1;zoomInput.value=String(nativeZoomSession?.actual??1);refreshZoom();rec=null;}
    }
-   if(!rec){rec=recorder(new MediaStream([...stream.getVideoTracks(),...audio]));rec.start()}
+   if(!rec){
+    const raw=new MediaStream([...stream.getVideoTracks(),...audio]);
+    try{rec=recorder(raw);rec.start()}
+    catch(e){rec=new MediaRecorder(raw);rec.start()}
+   }
    const data=collect(rec);state.viewImported=false;state.rec=rec;
    const max=setTimeout(()=>{if(rec.state==='recording')rec.stop()},30000);sync();say(zoomInput&&!zoomInCaptureSupported?'Recording the camera view. Zoom isn’t available in this browser.':'Recording the clean camera feed. Tap Stop when ready.');
    data.then(async blob=>{clearTimeout(max);zoomCapture?.cleanup();zoomCapture=null;const url=mediaURL(blob);try{const a=await asset(url,'video','Recorded Now clip',blob);replace('now',a);say('Recording ready. Open Finish & save to make your comparison.')}catch(e){URL.revokeObjectURL(url);say(e.message)}})
